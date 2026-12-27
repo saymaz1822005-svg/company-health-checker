@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Company Health Checker</title>
+<style>
+body{font-family:Arial;background:#f4f6f8;padding:20px;margin:0}
+.box{max-width:540px;margin:auto;background:#fff;padding:24px;border-radius:16px}
+input{width:100%;padding:13px;border:1px solid #ccc;border-radius:10px;box-sizing:border-box}
+button{width:100%;padding:14px;margin-top:12px;background:#0b6e4f;color:#fff;border:0;border-radius:10px;font-size:16px}
+#out{margin-top:20px;line-height:1.6}
+li{margin:8px 0}
+</style></head>
+<body><div class="box">
+<h1>Company Health Checker</h1>
+<p>Type a listed company symbol. Example: TCS, INFY, RELIANCE, HDFCBANK</p>
+<input id="q" placeholder="Example: TCS">
+<button onclick="search()">Search Company</button>
+<div id="out"></div>
+</div>
+<script>
+async function search(){
+  const q=document.getElementById('q').value.trim();
+  const out=document.getElementById('out');
+  out.innerHTML='Loading real numbers...';
+  const r=await fetch('/.netlify/functions/company?q='+encodeURIComponent(q));
+  const d=await r.json();
+  if(d.error){out.innerHTML='<b>'+d.error+'</b>';return}
+
+  let margin=d.sales?d.profit/d.sales*100:0;
+  let de=d.equity&&d.debt!=null?d.debt/d.equity:null;
+  let roe=d.equity?d.profit/d.equity*100:0;
+  let score=0,why=[];
+
+  if(margin>=10){score++;why.push('Profit margin is good: '+margin.toFixed(1)+'% of sales becomes profit.')}
+  else if(margin>0)why.push('Profit margin is low: only '+margin.toFixed(1)+'% of sales becomes profit.');
+  else why.push('Company is in loss.');
+
+  if(de!==null&&de<=0.5){score++;why.push('Debt is low: Debt/Equity is '+de.toFixed(2)+'. Company does not depend much on loans.')}
+  else if(de!==null&&de<=1){score+=0.5;why.push('Debt is medium: Debt/Equity is '+de.toFixed(2)+'. Loans are under control.')}
+  else if(de!==null)why.push('Debt is high: Debt/Equity is '+de.toFixed(2)+'. This is risky.');
+  else why.push('Debt data was not disclosed in the latest filing.');
+
+  if(roe>=15){score++;why.push('ROE is good: '+roe.toFixed(1)+'%. Owners money is earning well.')}
+  else if(roe>0)why.push('ROE is low: '+roe.toFixed(1)+'%. Owners money is earning slowly.');
+  else why.push('ROE is negative because company is in loss.');
+
+  let verdict=score>=2.5?'Healthy':score>=1.5?'Average, watch carefully':'Risky';
+  out.innerHTML=`<h2>${d.name} (${d.symbol})</h2>
+  <p><b>Period:</b> ${d.period}</p>
+  <p>Sales: Rs ${d.sales?.toLocaleString('en-IN')} crore<br>
+  Net Profit: Rs ${d.profit?.toLocaleString('en-IN')} crore<br>
+  Total Debt: Rs ${d.debt?.toLocaleString('en-IN')} crore<br>
+  Equity: Rs ${d.equity?.toLocaleString('en-IN')} crore</p>
+  <h2>Result: ${verdict}</h2>
+  <h3>Why this result?</h3><ul><li>${why.join('</li><li>')}</li></ul>`;
+}
+</script></body></html>
